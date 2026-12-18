@@ -1,0 +1,14 @@
+# Visual Studio / .NET
+.vs/
+**/bin/
+**/obj/
+*.user
+*.suo
+*.cache
+*.exe
+*.dll
+*.pdb
+*.bin
+*.ilk
+*.log
+*.zip
