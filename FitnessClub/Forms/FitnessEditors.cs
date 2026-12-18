@@ -7,12 +7,6 @@ namespace FitnessClub.Forms;
 
 public static class FitnessEditors
 {
-    private static int GetNextId<T>(IEnumerable<T> items) where T : class =>
-        items
-            .Select(item => (int)(typeof(T).GetProperty("Id")!.GetValue(item) ?? 0))
-            .DefaultIfEmpty(0)
-            .Max() + 1;
-
     private static bool IsValidPhone(string value) =>
         Regex.IsMatch(value, @"^\+?[0-9\s\-\(\)]{10,20}$") && value.Count(char.IsDigit) >= 10;
 
@@ -55,7 +49,8 @@ public static class FitnessEditors
                     return "Введите корректный адрес электронной почты.";
                 }
 
-                if (clients.Any(client => client.Email.Equals(emailTextBox.Text.Trim(), StringComparison.OrdinalIgnoreCase)))
+                if (clients.Any(candidate =>
+                    candidate.Email.Equals(emailTextBox.Text.Trim(), StringComparison.OrdinalIgnoreCase)))
                 {
                     return "Клиент с таким адресом электронной почты уже существует.";
                 }
@@ -65,7 +60,7 @@ public static class FitnessEditors
         {
             clientRepository.CreateClient(
                 Client.CreateEntity(
-                    GetNextId(clients),
+                    0,
                     fullNameTextBox.Text.Trim(),
                     phoneTextBox.Text.Trim(),
                     emailTextBox.Text.Trim()));
@@ -103,7 +98,7 @@ public static class FitnessEditors
         {
             trainerRepository.CreateTrainer(
                 Trainer.CreateEntity(
-                    GetNextId(trainers),
+                    0,
                     fullNameTextBox.Text.Trim(),
                     specializationTextBox.Text.Trim(),
                     phoneTextBox.Text.Trim()));
@@ -141,7 +136,7 @@ public static class FitnessEditors
         {
             membershipPlanRepository.CreateMembershipPlan(
                 MembershipPlan.CreateEntity(
-                    GetNextId(membershipPlans),
+                    0,
                     planNameTextBox.Text.Trim(),
                     (MembershipDuration)durationComboBox.SelectedItem!,
                     priceNumericUpDown.Value));
@@ -201,7 +196,7 @@ public static class FitnessEditors
         {
             subscriptionRepository.CreateSubscription(
                 Subscription.CreateOperation(
-                    GetNextId(subscriptions),
+                    0,
                     ((Client)clientComboBox.SelectedItem!).Id,
                     ((MembershipPlan)membershipPlanComboBox.SelectedItem!).Id,
                     startDatePicker.Value.Date,
@@ -262,7 +257,7 @@ public static class FitnessEditors
         {
             groupSessionRepository.CreateGroupSession(
                 GroupSession.CreateOperation(
-                    GetNextId(groupSessions),
+                    0,
                     sessionTitleTextBox.Text.Trim(),
                     (FitnessDirection)directionComboBox.SelectedItem!,
                     ((Trainer)trainerComboBox.SelectedItem!).Id,
@@ -306,15 +301,16 @@ public static class FitnessEditors
             () =>
             {
                 var selectedSession = (GroupSession)groupSessionComboBox.SelectedItem!;
-                var registeredCount = attendanceRecords.Count(attendance => attendance.GroupSessionId == selectedSession.Id);
+                var registeredCount = attendanceRecords.Count(candidate =>
+                    candidate.GroupSessionId == selectedSession.Id);
                 if (registeredCount >= selectedSession.Capacity)
                 {
                     return "На выбранное занятие больше нет свободных мест.";
                 }
 
-                if (attendanceRecords.Any(attendance =>
-                        attendance.ClientId == ((Client)clientComboBox.SelectedItem!).Id &&
-                        attendance.GroupSessionId == selectedSession.Id))
+                if (attendanceRecords.Any(candidate =>
+                    candidate.ClientId == ((Client)clientComboBox.SelectedItem!).Id &&
+                    candidate.GroupSessionId == selectedSession.Id))
                 {
                     return "Это посещение уже зарегистрировано.";
                 }
@@ -324,7 +320,365 @@ public static class FitnessEditors
         {
             attendanceRepository.CreateAttendance(
                 Attendance.CreateLink(
-                    GetNextId(attendanceRecords),
+                    0,
+                    ((Client)clientComboBox.SelectedItem!).Id,
+                    ((GroupSession)groupSessionComboBox.SelectedItem!).Id,
+                    visitDatePicker.Value));
+        }
+    }
+    public static void EditClient(IClientRepository clientRepository, Client currentClient)
+    {
+        var clients = clientRepository.ReadClients().ToList();
+        var fullNameTextBox = EntityEditorForm.CreateTextBox();
+        fullNameTextBox.Text = currentClient.FullName;
+        var phoneTextBox = EntityEditorForm.CreateTextBox(25);
+        phoneTextBox.Text = currentClient.Phone;
+        var emailTextBox = EntityEditorForm.CreateTextBox(120);
+        emailTextBox.Text = currentClient.Email;
+
+        if (ShowEditor(
+            "Изменение клиента",
+            [
+                ("ФИО:", nameof(fullNameTextBox), fullNameTextBox),
+                ("Телефон:", nameof(phoneTextBox), phoneTextBox),
+                ("Электронная почта:", nameof(emailTextBox), emailTextBox)
+            ],
+            () =>
+            {
+                if (string.IsNullOrWhiteSpace(fullNameTextBox.Text))
+                {
+                    return "Укажите ФИО клиента.";
+                }
+
+                if (!IsValidPhone(phoneTextBox.Text))
+                {
+                    return "Введите корректный номер телефона (не менее 10 цифр).";
+                }
+
+                if (!IsValidEmail(emailTextBox.Text))
+                {
+                    return "Введите корректный адрес электронной почты.";
+                }
+
+                if (clients.Any(candidate =>
+                    candidate.Id != currentClient.Id &&
+                    candidate.Email.Equals(emailTextBox.Text.Trim(), StringComparison.OrdinalIgnoreCase)))
+                {
+                    return "Клиент с таким адресом электронной почты уже существует.";
+                }
+
+                return null;
+            }))
+        {
+            clientRepository.UpdateClient(
+                Client.CreateEntity(
+                    currentClient.Id,
+                    fullNameTextBox.Text.Trim(),
+                    phoneTextBox.Text.Trim(),
+                    emailTextBox.Text.Trim()));
+        }
+    }
+
+    public static void EditTrainer(
+        ITrainerRepository trainerRepository,
+        Trainer currentTrainer)
+    {
+        var fullNameTextBox = EntityEditorForm.CreateTextBox();
+        fullNameTextBox.Text = currentTrainer.FullName;
+        var specializationTextBox = EntityEditorForm.CreateTextBox(100);
+        specializationTextBox.Text = currentTrainer.Specialization;
+        var phoneTextBox = EntityEditorForm.CreateTextBox(25);
+        phoneTextBox.Text = currentTrainer.Phone;
+
+        if (ShowEditor(
+            "Изменение тренера",
+            [
+                ("ФИО:", nameof(fullNameTextBox), fullNameTextBox),
+                ("Специализация:", nameof(specializationTextBox), specializationTextBox),
+                ("Телефон:", nameof(phoneTextBox), phoneTextBox)
+            ],
+            () =>
+            {
+                if (string.IsNullOrWhiteSpace(fullNameTextBox.Text) || string.IsNullOrWhiteSpace(specializationTextBox.Text))
+                {
+                    return "Укажите ФИО и специализацию тренера.";
+                }
+
+                if (!IsValidPhone(phoneTextBox.Text))
+                {
+                    return "Введите корректный номер телефона (не менее 10 цифр).";
+                }
+
+                return null;
+            }))
+        {
+            trainerRepository.UpdateTrainer(
+                Trainer.CreateEntity(
+                    currentTrainer.Id,
+                    fullNameTextBox.Text.Trim(),
+                    specializationTextBox.Text.Trim(),
+                    phoneTextBox.Text.Trim()));
+        }
+    }
+
+    public static void EditMembershipPlan(
+        IMembershipPlanRepository membershipPlanRepository,
+        MembershipPlan currentMembershipPlan)
+    {
+        var planNameTextBox = EntityEditorForm.CreateTextBox(100);
+        planNameTextBox.Text = currentMembershipPlan.Name;
+        var durationComboBox = EntityEditorForm.CreateEnumComboBox<MembershipDuration>();
+        durationComboBox.SelectedItem = currentMembershipPlan.Duration;
+        var priceNumericUpDown = EntityEditorForm.CreateNumericUpDown(0.01m, 1000000m, 2);
+        priceNumericUpDown.Value = Math.Clamp(
+            currentMembershipPlan.Price,
+            priceNumericUpDown.Minimum,
+            priceNumericUpDown.Maximum);
+
+        if (ShowEditor(
+            "Изменение вида абонемента",
+            [
+                ("Название:", nameof(planNameTextBox), planNameTextBox),
+                ("Срок действия:", nameof(durationComboBox), durationComboBox),
+                ("Стоимость, руб.:", nameof(priceNumericUpDown), priceNumericUpDown)
+            ],
+            () =>
+            {
+                if (string.IsNullOrWhiteSpace(planNameTextBox.Text))
+                {
+                    return "Укажите название абонемента.";
+                }
+
+                if (priceNumericUpDown.Value <= 0)
+                {
+                    return "Стоимость должна быть больше нуля.";
+                }
+
+                return null;
+            }))
+        {
+            membershipPlanRepository.UpdateMembershipPlan(
+                MembershipPlan.CreateEntity(
+                    currentMembershipPlan.Id,
+                    planNameTextBox.Text.Trim(),
+                    (MembershipDuration)durationComboBox.SelectedItem!,
+                    priceNumericUpDown.Value));
+        }
+    }
+
+    public static void EditSubscription(
+        ISubscriptionRepository subscriptionRepository,
+        IClientRepository clientRepository,
+        IMembershipPlanRepository membershipPlanRepository,
+        Subscription currentSubscription)
+    {
+        var clients = clientRepository.ReadClients().ToList();
+        var membershipPlans = membershipPlanRepository.ReadMembershipPlans().ToList();
+
+        if (clients.Count == 0 || membershipPlans.Count == 0)
+        {
+            MessageBox.Show("Для редактирования нужны клиенты и виды абонементов.");
+            return;
+        }
+
+        var clientComboBox = EntityEditorForm.CreateEntityComboBox(clients, nameof(Client.FullName));
+        clientComboBox.SelectedItem = clients.FirstOrDefault(
+            candidate => candidate.Id == currentSubscription.ClientId);
+        var membershipPlanComboBox = EntityEditorForm.CreateEntityComboBox(membershipPlans, nameof(MembershipPlan.Name));
+        membershipPlanComboBox.SelectedItem = membershipPlans.FirstOrDefault(
+            candidate => candidate.Id == currentSubscription.MembershipPlanId);
+
+        var startDatePicker = new DateTimePicker
+        {
+            Format = DateTimePickerFormat.Short,
+            Value = currentSubscription.StartDate
+        };
+
+        var endDatePicker = new DateTimePicker
+        {
+            Format = DateTimePickerFormat.Short,
+            Value = currentSubscription.EndDate
+        };
+
+        var paidAmountNumericUpDown = EntityEditorForm.CreateNumericUpDown(0, 1000000m, 2);
+        paidAmountNumericUpDown.Value = Math.Clamp(
+            currentSubscription.PaidAmount,
+            paidAmountNumericUpDown.Minimum,
+            paidAmountNumericUpDown.Maximum);
+
+        if (ShowEditor(
+            "Изменение абонемента",
+            [
+                ("Клиент:", nameof(clientComboBox), clientComboBox),
+                ("Вид абонемента:", nameof(membershipPlanComboBox), membershipPlanComboBox),
+                ("Дата начала:", nameof(startDatePicker), startDatePicker),
+                ("Дата окончания:", nameof(endDatePicker), endDatePicker),
+                ("Оплачено, руб.:", nameof(paidAmountNumericUpDown), paidAmountNumericUpDown)
+            ],
+            () =>
+            {
+                if (endDatePicker.Value.Date < startDatePicker.Value.Date)
+                {
+                    return "Дата окончания не может быть раньше даты начала.";
+                }
+
+                if (paidAmountNumericUpDown.Value <= 0)
+                {
+                    return "Укажите сумму оплаты больше нуля.";
+                }
+
+                return null;
+            }))
+        {
+            subscriptionRepository.UpdateSubscription(
+                Subscription.CreateOperation(
+                    currentSubscription.Id,
+                    ((Client)clientComboBox.SelectedItem!).Id,
+                    ((MembershipPlan)membershipPlanComboBox.SelectedItem!).Id,
+                    startDatePicker.Value.Date,
+                    endDatePicker.Value.Date,
+                    paidAmountNumericUpDown.Value));
+        }
+    }
+
+    public static void EditGroupSession(
+        IGroupSessionRepository groupSessionRepository,
+        ITrainerRepository trainerRepository,
+        IAttendanceRepository attendanceRepository,
+        GroupSession currentGroupSession)
+    {
+        var trainers = trainerRepository.ReadTrainers().ToList();
+
+        if (trainers.Count == 0)
+        {
+            MessageBox.Show("Сначала добавьте тренера.");
+            return;
+        }
+
+        var sessionTitleTextBox = EntityEditorForm.CreateTextBox(100);
+        sessionTitleTextBox.Text = currentGroupSession.Title;
+        var directionComboBox = EntityEditorForm.CreateEnumComboBox<FitnessDirection>();
+        directionComboBox.SelectedItem = currentGroupSession.Direction;
+        var trainerComboBox = EntityEditorForm.CreateEntityComboBox(trainers, nameof(Trainer.FullName));
+        trainerComboBox.SelectedItem = trainers.FirstOrDefault(
+            candidate => candidate.Id == currentGroupSession.TrainerId);
+
+        var sessionStartPicker = new DateTimePicker
+        {
+            Format = DateTimePickerFormat.Custom,
+            CustomFormat = "dd.MM.yyyy HH:mm",
+            ShowUpDown = true,
+            Value = currentGroupSession.StartsAt
+        };
+
+        var capacityNumericUpDown = EntityEditorForm.CreateNumericUpDown(1, 500);
+        capacityNumericUpDown.Value = currentGroupSession.Capacity;
+
+        if (ShowEditor(
+            "Изменение группового занятия",
+            [
+                ("Название:", nameof(sessionTitleTextBox), sessionTitleTextBox),
+                ("Направление:", nameof(directionComboBox), directionComboBox),
+                ("Тренер:", nameof(trainerComboBox), trainerComboBox),
+                ("Дата и время:", nameof(sessionStartPicker), sessionStartPicker),
+                ("Количество мест:", nameof(capacityNumericUpDown), capacityNumericUpDown)
+            ],
+            () =>
+            {
+                if (string.IsNullOrWhiteSpace(sessionTitleTextBox.Text))
+                {
+                    return "Укажите название занятия.";
+                }
+
+                if (capacityNumericUpDown.Value < 1)
+                {
+                    return "Количество мест должно быть не меньше одного.";
+                }
+
+                var registeredCount = attendanceRepository.ReadAttendances().Count(candidate =>
+                    candidate.GroupSessionId == currentGroupSession.Id);
+                if (capacityNumericUpDown.Value < registeredCount)
+                {
+                    return $"Нельзя установить вместимость меньше числа уже записанных клиентов ({registeredCount}).";
+                }
+
+                return null;
+            }))
+        {
+            groupSessionRepository.UpdateGroupSession(
+                GroupSession.CreateOperation(
+                    currentGroupSession.Id,
+                    sessionTitleTextBox.Text.Trim(),
+                    (FitnessDirection)directionComboBox.SelectedItem!,
+                    ((Trainer)trainerComboBox.SelectedItem!).Id,
+                    sessionStartPicker.Value,
+                    (int)capacityNumericUpDown.Value));
+        }
+    }
+
+    public static void EditAttendance(
+        IAttendanceRepository attendanceRepository,
+        IClientRepository clientRepository,
+        IGroupSessionRepository groupSessionRepository,
+        Attendance currentAttendance)
+    {
+        var clients = clientRepository.ReadClients().ToList();
+        var groupSessions = groupSessionRepository.ReadGroupSessions().ToList();
+
+        if (clients.Count == 0 || groupSessions.Count == 0)
+        {
+            MessageBox.Show("Сначала добавьте клиента и групповое занятие.");
+            return;
+        }
+
+        var attendanceRecords = attendanceRepository.ReadAttendances().ToList();
+        var clientComboBox = EntityEditorForm.CreateEntityComboBox(clients, nameof(Client.FullName));
+        clientComboBox.SelectedItem = clients.FirstOrDefault(
+            candidate => candidate.Id == currentAttendance.ClientId);
+        var groupSessionComboBox = EntityEditorForm.CreateEntityComboBox(groupSessions, nameof(GroupSession.Title));
+        groupSessionComboBox.SelectedItem = groupSessions.FirstOrDefault(
+            candidate => candidate.Id == currentAttendance.GroupSessionId);
+
+        var visitDatePicker = new DateTimePicker
+        {
+            Format = DateTimePickerFormat.Custom,
+            CustomFormat = "dd.MM.yyyy HH:mm",
+            ShowUpDown = true,
+            Value = currentAttendance.VisitDate
+        };
+
+        if (ShowEditor(
+            "Изменение посещения",
+            [
+                ("Клиент:", nameof(clientComboBox), clientComboBox),
+                ("Групповое занятие:", nameof(groupSessionComboBox), groupSessionComboBox),
+                ("Дата посещения:", nameof(visitDatePicker), visitDatePicker)
+            ],
+            () =>
+            {
+                var selectedSession = (GroupSession)groupSessionComboBox.SelectedItem!;
+                var selectedClient = (Client)clientComboBox.SelectedItem!;
+                var registeredCount = attendanceRecords.Count(candidate =>
+                    candidate.Id != currentAttendance.Id && candidate.GroupSessionId == selectedSession.Id);
+                if (registeredCount >= selectedSession.Capacity)
+                {
+                    return "На выбранное занятие больше нет свободных мест.";
+                }
+
+                if (attendanceRecords.Any(candidate =>
+                    candidate.Id != currentAttendance.Id &&
+                    candidate.ClientId == selectedClient.Id &&
+                    candidate.GroupSessionId == selectedSession.Id))
+                {
+                    return "Это посещение уже зарегистрировано.";
+                }
+
+                return null;
+            }))
+        {
+            attendanceRepository.UpdateAttendance(
+                Attendance.CreateLink(
+                    currentAttendance.Id,
                     ((Client)clientComboBox.SelectedItem!).Id,
                     ((GroupSession)groupSessionComboBox.SelectedItem!).Id,
                     visitDatePicker.Value));

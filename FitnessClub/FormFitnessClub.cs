@@ -43,7 +43,9 @@ public class FormFitnessClub : Form
             (_, _) => ShowList(
                 "Клиенты",
                 _clients.ReadClients,
-                () => FitnessEditors.AddClient(_clients))).Name = "clientsMenuItem";
+                () => FitnessEditors.AddClient(_clients),
+                client => FitnessEditors.EditClient(_clients, client),
+                client => _clients.DeleteClient(client.Id))).Name = "clientsMenuItem";
 
         catalogsMenuItem.DropDownItems.Add(
             "Тренеры",
@@ -51,7 +53,9 @@ public class FormFitnessClub : Form
             (_, _) => ShowList(
                 "Тренеры",
                 _trainers.ReadTrainers,
-                () => FitnessEditors.AddTrainer(_trainers))).Name = "trainersMenuItem";
+                () => FitnessEditors.AddTrainer(_trainers),
+                trainer => FitnessEditors.EditTrainer(_trainers, trainer),
+                trainer => _trainers.DeleteTrainer(trainer.Id))).Name = "trainersMenuItem";
 
         catalogsMenuItem.DropDownItems.Add(
             "Виды абонементов",
@@ -59,7 +63,9 @@ public class FormFitnessClub : Form
             (_, _) => ShowList(
                 "Виды абонементов",
                 _plans.ReadMembershipPlans,
-                () => FitnessEditors.AddMembershipPlan(_plans))).Name = "membershipPlansMenuItem";
+                () => FitnessEditors.AddMembershipPlan(_plans),
+                membershipPlan => FitnessEditors.EditMembershipPlan(_plans, membershipPlan),
+                membershipPlan => _plans.DeleteMembershipPlan(membershipPlan.Id))).Name = "membershipPlansMenuItem";
 
         var operationsMenuItem = new ToolStripMenuItem("Операции") { Name = "operationsMenuItem" };
 
@@ -69,7 +75,9 @@ public class FormFitnessClub : Form
             (_, _) => ShowList(
                 "Абонементы клиентов",
                 _subscriptions.ReadSubscriptions,
-                () => FitnessEditors.AddSubscription(_subscriptions, _clients, _plans))).Name = "subscriptionsMenuItem";
+                () => FitnessEditors.AddSubscription(_subscriptions, _clients, _plans),
+                subscription => FitnessEditors.EditSubscription(_subscriptions, _clients, _plans, subscription),
+                subscription => _subscriptions.DeleteSubscription(subscription.Id))).Name = "subscriptionsMenuItem";
 
         operationsMenuItem.DropDownItems.Add(
             "Групповые занятия",
@@ -77,7 +85,9 @@ public class FormFitnessClub : Form
             (_, _) => ShowList(
                 "Групповые занятия",
                 _sessions.ReadGroupSessions,
-                () => FitnessEditors.AddGroupSession(_sessions, _trainers))).Name = "groupSessionsMenuItem";
+                () => FitnessEditors.AddGroupSession(_sessions, _trainers),
+                groupSession => FitnessEditors.EditGroupSession(_sessions, _trainers, _attendances, groupSession),
+                groupSession => _sessions.DeleteGroupSession(groupSession.Id))).Name = "groupSessionsMenuItem";
 
         operationsMenuItem.DropDownItems.Add(
             "Посещения занятий",
@@ -85,7 +95,9 @@ public class FormFitnessClub : Form
             (_, _) => ShowList(
                 "Посещения занятий",
                 _attendances.ReadAttendances,
-                () => FitnessEditors.AddAttendance(_attendances, _clients, _sessions))).Name = "attendanceMenuItem";
+                () => FitnessEditors.AddAttendance(_attendances, _clients, _sessions),
+                attendance => FitnessEditors.EditAttendance(_attendances, _clients, _sessions, attendance),
+                attendance => _attendances.DeleteAttendance(attendance.Id))).Name = "attendanceMenuItem";
 
         var reportsMenuItem = new ToolStripMenuItem("Отчёты") { Name = "reportsMenuItem" };
 
@@ -104,9 +116,14 @@ public class FormFitnessClub : Form
         });
     }
 
-    private void ShowList<T>(string title, Func<IEnumerable<T>> readEntities, Action addEntity) where T : class
+    private void ShowList<T>(
+        string title,
+        Func<IEnumerable<T>> readEntities,
+        Action addEntity,
+        Action<T> edit,
+        Action<T> delete) where T : class
     {
-        using var entityListForm = new EntityListForm<T>(title, readEntities, addEntity);
+        using var entityListForm = new EntityListForm<T>(title, readEntities, addEntity, edit, delete);
         entityListForm.ShowDialog(this);
     }
 }

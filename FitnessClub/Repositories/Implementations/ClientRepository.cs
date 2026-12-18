@@ -1,31 +1,60 @@
-﻿using FitnessClub.Entities;
+﻿using FitnessClub.Data;
+using FitnessClub.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace FitnessClub.Repositories.Implementations;
 
-public class ClientRepository : IClientRepository
+public class ClientRepository(DataContext context, ILogger<ClientRepository> logger) : IClientRepository
 {
-    private static readonly List<Client> Clients = new();
+    public IEnumerable<Client> ReadClients()
+    {
+        logger.LogInformation("Чтение списка клиентов");
+        var clientRecords = context.Clients.AsNoTracking().OrderBy(entity => entity.Id).ToList();
+        logger.LogInformation("Получено клиентов: {Count}", clientRecords.Count);
+        return clientRecords;
+    }
 
-    public IEnumerable<Client> ReadClients() => Clients.ToList();
-
-    public Client? ReadClientById(int id) => Clients.FirstOrDefault(client => client.Id == id);
+    public Client? ReadClientById(int id)
+    {
+        logger.LogInformation("Поиск клиента {ClientId}", id);
+        return context.Clients.AsNoTracking().FirstOrDefault(entity => entity.Id == id);
+    }
 
     public void CreateClient(Client item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        Clients.Add(item);
+        logger.LogInformation("Создание клиента: {Email}", item.Email);
+        context.Clients.Add(item);
+        context.SaveChanges();
+        logger.LogInformation("Клиент создан. Id={ClientId}", item.Id);
     }
 
     public void UpdateClient(Client item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var index = Clients.FindIndex(client => client.Id == item.Id);
-
-        if (index >= 0)
+        logger.LogInformation("Обновление клиента {ClientId}", item.Id);
+        var existingClient = context.Clients.Find(item.Id);
+        if (existingClient is null)
         {
-            Clients[index] = item;
+            throw new InvalidOperationException("Запись для изменения не найдена.");
         }
+        context.Entry(existingClient).CurrentValues.SetValues(item);
+        context.SaveChanges();
+        logger.LogInformation("Запись обновлена. Id={Id}", item.Id);
     }
 
-    public void DeleteClient(int id) => Clients.RemoveAll(client => client.Id == id);
+    public void DeleteClient(int id)
+    {
+        logger.LogInformation("Удаление клиента {ClientId}", id);
+        var item = context.Clients.Find(id);
+        if (item is null)
+        {
+            logger.LogWarning("Клиент {ClientId} не найден", id);
+            return;
+        }
+        context.Clients.Remove(item);
+        context.SaveChanges();
+        logger.LogInformation("Клиент удалён {ClientId}", id);
+    }
 }
