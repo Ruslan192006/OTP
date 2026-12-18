@@ -47,8 +47,7 @@ namespace FitnessClub.Migrations
 
                     b.HasIndex("GroupSessionId");
 
-                    b.HasIndex("ClientId", "GroupSessionId")
-                        .IsUnique();
+                    b.HasIndex("ClientId", "GroupSessionId");
 
                     b.ToTable("attendances", (string)null);
                 });

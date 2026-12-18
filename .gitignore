@@ -16,6 +16,9 @@
 Logs/
 **/Logs/
 
-Logs/
-*.log
+# Generated reports
+*.fitnessclub-report.tmp
+*.docx
+*.xlsx
+*.pdf
 *.zip

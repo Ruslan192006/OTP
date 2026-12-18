@@ -28,15 +28,7 @@ public class AttendanceRepository(DataContext context, ILogger<AttendanceReposit
             {
                 throw new InvalidOperationException("Клиент не найден.");
             }
-            if (context.Attendances.Any(entity => entity.ClientId == item.ClientId && entity.GroupSessionId == item.GroupSessionId))
-            {
-                throw new InvalidOperationException("Посещение этого занятия уже зарегистрировано для клиента.");
-            }
-            var count = context.Attendances.Count(entity => entity.GroupSessionId == item.GroupSessionId);
-            if (count >= session.Capacity)
-            {
-                throw new InvalidOperationException("На занятии закончились свободные места.");
-            }
+            EnsureCapacity(session, item.ClientId);
             context.Attendances.Add(item);
             context.SaveChanges();
             transaction.Commit();
@@ -65,15 +57,7 @@ public class AttendanceRepository(DataContext context, ILogger<AttendanceReposit
             {
                 throw new InvalidOperationException("Клиент не найден.");
             }
-            if (context.Attendances.Any(entity => entity.Id != item.Id && entity.ClientId == item.ClientId && entity.GroupSessionId == item.GroupSessionId))
-            {
-                throw new InvalidOperationException("Это посещение уже зарегистрировано для клиента.");
-            }
-            var registeredCount = context.Attendances.Count(entity => entity.Id != item.Id && entity.GroupSessionId == item.GroupSessionId);
-            if (registeredCount >= session.Capacity)
-            {
-                throw new InvalidOperationException("На занятии закончились свободные места.");
-            }
+            EnsureCapacity(session, item.ClientId, item.Id);
             context.Entry(existingAttendance).CurrentValues.SetValues(item);
             context.SaveChanges();
             transaction.Commit();
@@ -84,6 +68,18 @@ public class AttendanceRepository(DataContext context, ILogger<AttendanceReposit
             transaction.Rollback();
             logger.LogError(ex, "Ошибка изменения посещения {Id}", item.Id);
             throw;
+        }
+    }
+
+    private void EnsureCapacity(GroupSession session, int clientId, int? excludedId = null)
+    {
+        var clients = context.Attendances
+            .Where(visit => visit.GroupSessionId == session.Id && visit.Id != excludedId)
+            .Select(visit => visit.ClientId)
+            .Distinct();
+        if (!clients.Contains(clientId) && clients.Count() >= session.Capacity)
+        {
+            throw new InvalidOperationException("На занятии закончились свободные места.");
         }
     }
 

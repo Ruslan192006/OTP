@@ -300,22 +300,10 @@ public static class FitnessEditors
             ],
             () =>
             {
-                var selectedSession = (GroupSession)groupSessionComboBox.SelectedItem!;
-                var registeredCount = attendanceRecords.Count(candidate =>
-                    candidate.GroupSessionId == selectedSession.Id);
-                if (registeredCount >= selectedSession.Capacity)
-                {
-                    return "На выбранное занятие больше нет свободных мест.";
-                }
-
-                if (attendanceRecords.Any(candidate =>
-                    candidate.ClientId == ((Client)clientComboBox.SelectedItem!).Id &&
-                    candidate.GroupSessionId == selectedSession.Id))
-                {
-                    return "Это посещение уже зарегистрировано.";
-                }
-
-                return null;
+                return CheckAttendanceCapacity(
+                    attendanceRecords,
+                    (GroupSession)groupSessionComboBox.SelectedItem!,
+                    ((Client)clientComboBox.SelectedItem!).Id);
             }))
         {
             attendanceRepository.CreateAttendance(
@@ -326,6 +314,7 @@ public static class FitnessEditors
                     visitDatePicker.Value));
         }
     }
+
     public static void EditClient(IClientRepository clientRepository, Client currentClient)
     {
         var clients = clientRepository.ReadClients().ToList();
@@ -595,8 +584,9 @@ public static class FitnessEditors
                     return "Количество мест должно быть не меньше одного.";
                 }
 
-                var registeredCount = attendanceRepository.ReadAttendances().Count(candidate =>
-                    candidate.GroupSessionId == currentGroupSession.Id);
+                var registeredCount = attendanceRepository.ReadAttendances()
+                    .Where(candidate => candidate.GroupSessionId == currentGroupSession.Id)
+                    .Select(candidate => candidate.ClientId).Distinct().Count();
                 if (capacityNumericUpDown.Value < registeredCount)
                 {
                     return $"Нельзя установить вместимость меньше числа уже записанных клиентов ({registeredCount}).";
@@ -656,24 +646,11 @@ public static class FitnessEditors
             ],
             () =>
             {
-                var selectedSession = (GroupSession)groupSessionComboBox.SelectedItem!;
-                var selectedClient = (Client)clientComboBox.SelectedItem!;
-                var registeredCount = attendanceRecords.Count(candidate =>
-                    candidate.Id != currentAttendance.Id && candidate.GroupSessionId == selectedSession.Id);
-                if (registeredCount >= selectedSession.Capacity)
-                {
-                    return "На выбранное занятие больше нет свободных мест.";
-                }
-
-                if (attendanceRecords.Any(candidate =>
-                    candidate.Id != currentAttendance.Id &&
-                    candidate.ClientId == selectedClient.Id &&
-                    candidate.GroupSessionId == selectedSession.Id))
-                {
-                    return "Это посещение уже зарегистрировано.";
-                }
-
-                return null;
+                return CheckAttendanceCapacity(
+                    attendanceRecords,
+                    (GroupSession)groupSessionComboBox.SelectedItem!,
+                    ((Client)clientComboBox.SelectedItem!).Id,
+                    currentAttendance.Id);
             }))
         {
             attendanceRepository.UpdateAttendance(
@@ -683,5 +660,15 @@ public static class FitnessEditors
                     ((GroupSession)groupSessionComboBox.SelectedItem!).Id,
                     visitDatePicker.Value));
         }
+    }
+
+    private static string? CheckAttendanceCapacity(IEnumerable<Attendance> visits, GroupSession session,
+        int clientId, int? excludedId = null)
+    {
+        var clients = visits.Where(visit => visit.GroupSessionId == session.Id && visit.Id != excludedId)
+            .Select(visit => visit.ClientId).ToHashSet();
+        return !clients.Contains(clientId) && clients.Count >= session.Capacity
+            ? "На выбранное занятие больше нет свободных мест."
+            : null;
     }
 }

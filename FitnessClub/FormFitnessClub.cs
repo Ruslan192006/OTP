@@ -1,4 +1,5 @@
 ﻿using FitnessClub.Forms;
+using FitnessClub.Reports;
 using FitnessClub.Repositories;
 
 namespace FitnessClub;
@@ -18,7 +19,10 @@ public class FormFitnessClub : Form
         IMembershipPlanRepository plans,
         ISubscriptionRepository subscriptions,
         IGroupSessionRepository sessions,
-        IAttendanceRepository attendances)
+        IAttendanceRepository attendances,
+        CatalogReport catalogReport,
+        ClientOperationsReport operationsReport,
+        AttendanceReport attendanceReport)
     {
         _clients = clients ?? throw new ArgumentNullException(nameof(clients));
         _trainers = trainers ?? throw new ArgumentNullException(nameof(trainers));
@@ -101,8 +105,12 @@ public class FormFitnessClub : Form
 
         var reportsMenuItem = new ToolStripMenuItem("Отчёты") { Name = "reportsMenuItem" };
 
-        reportsMenuItem.DropDownItems.Add("Отчёты пока не реализованы").Name = "reportsPlaceholderMenuItem";
-
+        reportsMenuItem.DropDownItems.Add("Справочники в Word…", null,
+            (_, _) => ShowReport(ReportForm.ForCatalogs(catalogReport))).Name = "catalogReportMenuItem";
+        reportsMenuItem.DropDownItems.Add("Операции по клиентам в Excel…", null,
+            (_, _) => ShowReport(ReportForm.ForOperations(operationsReport, _plans, _sessions))).Name = "operationsReportMenuItem";
+        reportsMenuItem.DropDownItems.Add("Диаграмма посещений в PDF…", null,
+            (_, _) => ShowReport(ReportForm.ForAttendance(attendanceReport))).Name = "attendanceReportMenuItem";
         mainMenu.Items.AddRange([catalogsMenuItem, operationsMenuItem, reportsMenuItem]);
         MainMenuStrip = mainMenu;
         Controls.Add(mainMenu);
@@ -114,6 +122,12 @@ public class FormFitnessClub : Form
             TextAlign = ContentAlignment.MiddleCenter,
             Font = new Font("Segoe UI", 20, FontStyle.Bold)
         });
+    }
+
+    private void ShowReport(ReportForm reportForm)
+    {
+        using (reportForm)
+            reportForm.ShowDialog(this);
     }
 
     private void ShowList<T>(

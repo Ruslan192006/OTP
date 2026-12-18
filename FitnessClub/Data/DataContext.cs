@@ -103,7 +103,7 @@ public class DataContext : DbContext
             e.Property(x => x.VisitDate).HasColumnName("visit_date").IsRequired();
             e.HasOne<Client>().WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<GroupSession>().WithMany().HasForeignKey(x => x.GroupSessionId).OnDelete(DeleteBehavior.Restrict);
-            e.HasIndex(x => new { x.ClientId, x.GroupSessionId }).IsUnique();
+            e.HasIndex(x => new { x.ClientId, x.GroupSessionId });
         });
     }
 }
