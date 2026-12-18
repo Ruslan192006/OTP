@@ -1,5 +1,9 @@
-﻿using FitnessClub.Repositories;
+﻿using FitnessClub.Data;
+using FitnessClub.Repositories;
 using FitnessClub.Repositories.Implementations;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Serilog;
 using Unity;
 using Unity.Lifetime;
 
@@ -7,17 +11,54 @@ namespace FitnessClub;
 
 internal static class Program
 {
+    private static ILoggerFactory? _loggerFactory;
+
     [STAThread]
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(CreateContainer().Resolve<FormFitnessClub>());
+        var configuration = new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.json", optional: true)
+            .Build();
+        Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "Logs"));
+        Log.Logger = new LoggerConfiguration().ReadFrom.Configuration(configuration).CreateLogger();
+        _loggerFactory = LoggerFactory.Create(builder => builder.AddSerilog(Log.Logger));
+        Log.Information("Запуск приложения учёта фитнес-клуба");
+
+        try
+        {
+            Application.Run(CreateContainer().Resolve<FormFitnessClub>());
+        }
+        catch (Exception ex)
+        {
+            Log.Fatal(ex, "Критическая ошибка приложения");
+            MessageBox.Show($"Не удалось запустить приложение: {ex.Message}", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            Log.Information("Завершение работы приложения");
+            Log.CloseAndFlush();
+            _loggerFactory?.Dispose();
+        }
     }
 
     private static IUnityContainer CreateContainer()
     {
         var container = new UnityContainer();
-
+        container.RegisterType<DataContext>(new ContainerControlledLifetimeManager());
+        container.RegisterInstance<ILogger<ClientRepository>>(
+            _loggerFactory!.CreateLogger<ClientRepository>());
+        container.RegisterInstance<ILogger<TrainerRepository>>(
+            _loggerFactory.CreateLogger<TrainerRepository>());
+        container.RegisterInstance<ILogger<MembershipPlanRepository>>(
+            _loggerFactory.CreateLogger<MembershipPlanRepository>());
+        container.RegisterInstance<ILogger<SubscriptionRepository>>(
+            _loggerFactory.CreateLogger<SubscriptionRepository>());
+        container.RegisterInstance<ILogger<GroupSessionRepository>>(
+            _loggerFactory.CreateLogger<GroupSessionRepository>());
+        container.RegisterInstance<ILogger<AttendanceRepository>>(
+            _loggerFactory.CreateLogger<AttendanceRepository>());
         container.RegisterType<IClientRepository, ClientRepository>(new TransientLifetimeManager());
         container.RegisterType<ITrainerRepository, TrainerRepository>(new TransientLifetimeManager());
         container.RegisterType<IMembershipPlanRepository, MembershipPlanRepository>(new TransientLifetimeManager());

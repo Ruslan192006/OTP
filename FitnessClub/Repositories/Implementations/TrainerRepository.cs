@@ -1,31 +1,55 @@
-﻿using FitnessClub.Entities;
+﻿using FitnessClub.Data;
+using FitnessClub.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace FitnessClub.Repositories.Implementations;
 
-public class TrainerRepository : ITrainerRepository
+public class TrainerRepository(DataContext context, ILogger<TrainerRepository> logger) : ITrainerRepository
 {
-    private static readonly List<Trainer> Trainers = new();
+    public IEnumerable<Trainer> ReadTrainers()
+    {
+        logger.LogInformation("Чтение тренеров");
+        var trainerRecords = context.Trainers.AsNoTracking().OrderBy(entity => entity.Id).ToList();
+        logger.LogInformation("Получено тренеров: {Count}", trainerRecords.Count);
+        return trainerRecords;
+    }
 
-    public IEnumerable<Trainer> ReadTrainers() => Trainers.ToList();
-
-    public Trainer? ReadTrainerById(int id) => Trainers.FirstOrDefault(trainer => trainer.Id == id);
+    public Trainer? ReadTrainerById(int id) => context.Trainers.AsNoTracking().FirstOrDefault(entity => entity.Id == id);
 
     public void CreateTrainer(Trainer item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        Trainers.Add(item);
+        logger.LogInformation("Создание тренера {Name}", item.FullName);
+        context.Trainers.Add(item);
+        context.SaveChanges();
+        logger.LogInformation("Тренер создан Id={Id}", item.Id);
     }
 
     public void UpdateTrainer(Trainer item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var index = Trainers.FindIndex(trainer => trainer.Id == item.Id);
-
-        if (index >= 0)
+        logger.LogInformation("Обновление тренера {Id}", item.Id);
+        var existingTrainer = context.Trainers.Find(item.Id);
+        if (existingTrainer is null)
         {
-            Trainers[index] = item;
+            throw new InvalidOperationException("Запись для изменения не найдена.");
         }
+        context.Entry(existingTrainer).CurrentValues.SetValues(item);
+        context.SaveChanges();
+        logger.LogInformation("Запись обновлена. Id={Id}", item.Id);
     }
 
-    public void DeleteTrainer(int id) => Trainers.RemoveAll(trainer => trainer.Id == id);
+    public void DeleteTrainer(int id)
+    {
+        logger.LogInformation("Удаление тренера {Id}", id);
+        var item = context.Trainers.Find(id);
+        if (item is null)
+        {
+            logger.LogWarning("Тренер {Id} не найден", id);
+            return;
+        }
+        context.Trainers.Remove(item);
+        context.SaveChanges();
+    }
 }

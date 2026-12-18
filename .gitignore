@@ -11,4 +11,11 @@
 *.bin
 *.ilk
 *.log
+
+# Application logs
+Logs/
+**/Logs/
+
+Logs/
+*.log
 *.zip

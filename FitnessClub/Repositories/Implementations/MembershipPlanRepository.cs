@@ -1,31 +1,55 @@
-﻿using FitnessClub.Entities;
+﻿using FitnessClub.Data;
+using FitnessClub.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace FitnessClub.Repositories.Implementations;
 
-public class MembershipPlanRepository : IMembershipPlanRepository
+public class MembershipPlanRepository(DataContext context, ILogger<MembershipPlanRepository> logger) : IMembershipPlanRepository
 {
-    private static readonly List<MembershipPlan> MembershipPlans = new();
+    public IEnumerable<MembershipPlan> ReadMembershipPlans()
+    {
+        logger.LogInformation("Чтение тарифов");
+        var membershipPlanRecords = context.MembershipPlans.AsNoTracking().OrderBy(entity => entity.Id).ToList();
+        logger.LogInformation("Получено тарифов: {Count}", membershipPlanRecords.Count);
+        return membershipPlanRecords;
+    }
 
-    public IEnumerable<MembershipPlan> ReadMembershipPlans() => MembershipPlans.ToList();
-
-    public MembershipPlan? ReadMembershipPlanById(int id) => MembershipPlans.FirstOrDefault(membershipPlan => membershipPlan.Id == id);
+    public MembershipPlan? ReadMembershipPlanById(int id) => context.MembershipPlans.AsNoTracking().FirstOrDefault(entity => entity.Id == id);
 
     public void CreateMembershipPlan(MembershipPlan item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        MembershipPlans.Add(item);
+        logger.LogInformation("Создание тарифа {Name}", item.Name);
+        context.MembershipPlans.Add(item);
+        context.SaveChanges();
+        logger.LogInformation("Тариф создан Id={Id}", item.Id);
     }
 
     public void UpdateMembershipPlan(MembershipPlan item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var index = MembershipPlans.FindIndex(membershipPlan => membershipPlan.Id == item.Id);
-
-        if (index >= 0)
+        logger.LogInformation("Обновление тарифа {Id}", item.Id);
+        var existingMembershipPlan = context.MembershipPlans.Find(item.Id);
+        if (existingMembershipPlan is null)
         {
-            MembershipPlans[index] = item;
+            throw new InvalidOperationException("Запись для изменения не найдена.");
         }
+        context.Entry(existingMembershipPlan).CurrentValues.SetValues(item);
+        context.SaveChanges();
+        logger.LogInformation("Запись обновлена. Id={Id}", item.Id);
     }
 
-    public void DeleteMembershipPlan(int id) => MembershipPlans.RemoveAll(membershipPlan => membershipPlan.Id == id);
+    public void DeleteMembershipPlan(int id)
+    {
+        logger.LogInformation("Удаление тарифа {Id}", id);
+        var item = context.MembershipPlans.Find(id);
+        if (item is null)
+        {
+            logger.LogWarning("Тариф {Id} не найден", id);
+            return;
+        }
+        context.MembershipPlans.Remove(item);
+        context.SaveChanges();
+    }
 }
