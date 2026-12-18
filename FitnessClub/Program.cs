@@ -1,6 +1,7 @@
 ﻿using FitnessClub.Data;
 using FitnessClub.Repositories;
 using FitnessClub.Repositories.Implementations;
+using FitnessClub.Reports;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Serilog;
@@ -28,7 +29,11 @@ internal static class Program
 
         try
         {
-            Application.Run(CreateContainer().Resolve<FormFitnessClub>());
+            using var container = CreateContainer(_loggerFactory);
+            Log.Information("Проверка миграций PostgreSQL");
+            DatabaseUpgrade.Apply(container.Resolve<DataContext>());
+            Log.Information("Схема PostgreSQL актуальна");
+            Application.Run(container.Resolve<FormFitnessClub>());
         }
         catch (Exception ex)
         {
@@ -43,28 +48,25 @@ internal static class Program
         }
     }
 
-    private static IUnityContainer CreateContainer()
+    private static IUnityContainer CreateContainer(ILoggerFactory loggerFactory)
     {
         var container = new UnityContainer();
         container.RegisterType<DataContext>(new ContainerControlledLifetimeManager());
-        container.RegisterInstance<ILogger<ClientRepository>>(
-            _loggerFactory!.CreateLogger<ClientRepository>());
-        container.RegisterInstance<ILogger<TrainerRepository>>(
-            _loggerFactory.CreateLogger<TrainerRepository>());
-        container.RegisterInstance<ILogger<MembershipPlanRepository>>(
-            _loggerFactory.CreateLogger<MembershipPlanRepository>());
-        container.RegisterInstance<ILogger<SubscriptionRepository>>(
-            _loggerFactory.CreateLogger<SubscriptionRepository>());
-        container.RegisterInstance<ILogger<GroupSessionRepository>>(
-            _loggerFactory.CreateLogger<GroupSessionRepository>());
-        container.RegisterInstance<ILogger<AttendanceRepository>>(
-            _loggerFactory.CreateLogger<AttendanceRepository>());
+        container.RegisterInstance(loggerFactory.CreateLogger<ClientRepository>());
+        container.RegisterInstance(loggerFactory.CreateLogger<TrainerRepository>());
+        container.RegisterInstance(loggerFactory.CreateLogger<MembershipPlanRepository>());
+        container.RegisterInstance(loggerFactory.CreateLogger<SubscriptionRepository>());
+        container.RegisterInstance(loggerFactory.CreateLogger<GroupSessionRepository>());
+        container.RegisterInstance(loggerFactory.CreateLogger<AttendanceRepository>());
         container.RegisterType<IClientRepository, ClientRepository>(new TransientLifetimeManager());
         container.RegisterType<ITrainerRepository, TrainerRepository>(new TransientLifetimeManager());
         container.RegisterType<IMembershipPlanRepository, MembershipPlanRepository>(new TransientLifetimeManager());
         container.RegisterType<ISubscriptionRepository, SubscriptionRepository>(new TransientLifetimeManager());
         container.RegisterType<IGroupSessionRepository, GroupSessionRepository>(new TransientLifetimeManager());
         container.RegisterType<IAttendanceRepository, AttendanceRepository>(new TransientLifetimeManager());
+        container.RegisterType<CatalogReport>();
+        container.RegisterType<ClientOperationsReport>();
+        container.RegisterType<AttendanceReport>();
 
         return container;
     }
